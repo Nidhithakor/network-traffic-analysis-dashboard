@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Network Traffic Analysis &amp; Anomaly Detection</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --panel: #131b2e;
+        --panel-2: #19243d;
+        --text: #e6edf7;
+        --muted: #9fb0c7;
+        --border: #263554;
+        --accent: #38bdf8;
+        --warn: #fbbf24;
+        --low: #60a5fa;
+        --err: #f87171;
+        --ok: #34d399;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.45;
+      }
+
+      header {
+        border-bottom: 1px solid var(--border);
+        padding: 18px 24px;
+        background: #0e1529;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+      }
+
+      header h1 {
+        margin: 0;
+        font-size: 1.25rem;
+      }
+
+      header p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .scope-badge {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        color: var(--warn);
+        padding: 6px 10px;
+        border-radius: 6px;
+        font-size: 0.8rem;
+      }
+
+      main {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 20px 24px 48px;
+        display: grid;
+        gap: 18px;
+      }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px;
+      }
+
+      .card h2 {
+        margin: 0 0 12px;
+        font-size: 1rem;
+      }
+
+      .upload-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+
+      input,
+      select,
+      button {
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 8px 12px;
+        font-size: 0.9rem;
+      }
+
+      button {
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      button.primary {
+        background: #0284c7;
+        border-color: #0ea5e9;
+        color: #fff;
+      }
+
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .status-banner {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 6px;
+        font-size: 0.9rem;
+        display: none;
+      }
+
+      .status-banner.info {
+        display: block;
+        background: rgba(56, 189, 248, 0.12);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        color: var(--accent);
+      }
+
+      .status-banner.error {
+        display: block;
+        background: rgba(248, 113, 113, 0.12);
+        border: 1px solid rgba(248, 113, 113, 0.4);
+        color: var(--err);
+      }
+
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 12px;
+      }
+
+      .kpi {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+      }
+
+      .kpi .label {
+        color: var(--muted);
+        font-size: 0.78rem;
+        text-transform: uppercase;
+      }
+
+      .kpi .value {
+        font-size: 1.35rem;
+        font-weight: 700;
+        margin-top: 4px;
+      }
+
+      .filters {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 10px;
+        align-items: end;
+      }
+
+      .filters label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+        gap: 18px;
+      }
+
+      .anomaly-item {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--warn);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+      }
+
+      .anomaly-item.low {
+        border-left-color: var(--low);
+      }
+
+      .anomaly-title {
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+
+      .anomaly-meta {
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        max-height: 360px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+      }
+
+      th,
+      td {
+        text-align: left;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+      }
+
+      th {
+        position: sticky;
+        top: 0;
+        background: var(--panel-2);
+        color: var(--muted);
+      }
+
+      .empty-state {
+        color: var(--muted);
+        font-size: 0.9rem;
+        padding: 12px 0;
+      }
+
+      .actions-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Network Traffic Analysis &amp; Anomaly Detection</h1>
+        <p>Deterministic PCAP/PCAPNG flow summary, protocol breakdown, and investigation observations</p>
+      </div>
+      <div class="scope-badge">Observations for investigation only; not proof of an attack</div>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2>1. Load Capture or Saved Report</h2>
+        <div class="upload-row">
+          <input id="pcapFileInput" type="file" accept=".pcap,.pcapng" />
+          <button id="analyzeBtn" class="primary" type="button">Analyze Capture</button>
+          <input id="jsonFileInput" type="file" accept=".json,application/json" />
+          <button id="loadJsonBtn" type="button">Load Saved JSON</button>
+          <button id="exportCsvBtn" type="button" disabled>Export Filtered CSV</button>
+          <button id="exportJsonBtn" type="button" disabled>Export Report JSON</button>
+        </div>
+        <div id="statusBanner" class="status-banner" role="status"></div>
+      </section>
+
+      <section class="card">
+        <h2>2. Capture Summary</h2>
+        <div class="kpis">
+          <div class="kpi"><div class="label">Total Packets</div><div id="kpiPackets" class="value">0</div></div>
+          <div class="kpi"><div class="label">Total Bytes</div><div id="kpiBytes" class="value">0</div></div>
+          <div class="kpi"><div class="label">Unique IPs</div><div id="kpiIps" class="value">0</div></div>
+          <div class="kpi"><div class="label">Duration (s)</div><div id="kpiDuration" class="value">0.000</div></div>
+          <div class="kpi"><div class="label">Anomaly Observations</div><div id="kpiAnomalies" class="value">0</div></div>
+        </div>
+        <p id="timeWindow" class="empty-state">Capture window: No capture loaded yet.</p>
+      </section>
+
+      <section class="card">
+        <h2>3. Filter Results</h2>
+        <div class="filters">
+          <label>
+            Protocol
+            <select id="filterProtocol">
+              <option value="ALL">ALL</option>
+              <option value="TCP">TCP</option>
+              <option value="UDP">UDP</option>
+              <option value="DNS">DNS</option>
+              <option value="HTTP">HTTP</option>
+              <option value="ICMP">ICMP</option>
+              <option value="OTHER">OTHER</option>
+            </select>
+          </label>
+          <label>
+            IP Address (Src/Dst)
+            <input id="filterIp" type="text" placeholder="e.g., 192.168.1.50" />
+          </label>
+          <label>
+            Port (Src/Dst)
+            <input id="filterPort" type="number" min="0" max="65535" placeholder="e.g., 4444" />
+          </label>
+          <label>
+            Start Epoch (s)
+            <input id="filterStart" type="number" step="any" placeholder="Min timestamp" />
+          </label>
+          <label>
+            End Epoch (s)
+            <input id="filterEnd" type="number" step="any" placeholder="Max timestamp" />
+          </label>
+          <div>
+            <button id="resetFiltersBtn" type="button">Reset Filters</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid-2">
+        <section class="card">
+          <h2>4. Anomaly Observations</h2>
+          <div id="anomaliesContainer" class="empty-state">No capture loaded yet.</div>
+        </section>
+
+        <section class="card">
+          <h2>5. Protocol Distribution</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Protocol</th>
+                  <th>Packets</th>
+                  <th>% Packets</th>
+                  <th>Bytes</th>
+                  <th>% Bytes</th>
+                </tr>
+              </thead>
+              <tbody id="protocolsBody">
+                <tr><td colspan="5" class="empty-state">No protocol data available.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>6. IP Conversations</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Source IP</th>
+                <th>Destination IP</th>
+                <th>Packets</th>
+                <th>Bytes</th>
+                <th>Protocols</th>
+                <th>Dst Ports</th>
+              </tr>
+            </thead>
+            <tbody id="conversationsBody">
+              <tr><td colspan="6" class="empty-state">No IP conversation data available.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="actions-bar">
+          <h2 style="margin: 0">7. Filtered Packets</h2>
+          <span id="packetCountLabel" class="empty-state" style="padding: 0">Showing 0 packets</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>UTC Time</th>
+                <th>Protocol</th>
+                <th>Source IP</th>
+                <th>Src Port</th>
+                <th>Destination IP</th>
+                <th>Dst Port</th>
+                <th>Flags</th>
+                <th>Bytes</th>
+              </tr>
+            </thead>
+            <tbody id="packetsBody">
+              <tr><td colspan="9" class="empty-state">No packets to display.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const API_BASE = "http://127.0.0.1:8000";
+      let currentReport = null;
+
+      const els = {
+        pcapFileInput: document.getElementById("pcapFileInput"),
+        analyzeBtn: document.getElementById("analyzeBtn"),
+        jsonFileInput: document.getElementById("jsonFileInput"),
+        loadJsonBtn: document.getElementById("loadJsonBtn"),
+        exportCsvBtn: document.getElementById("exportCsvBtn"),
+        exportJsonBtn: document.getElementById("exportJsonBtn"),
+        statusBanner: document.getElementById("statusBanner"),
+        kpiPackets: document.getElementById("kpiPackets"),
+        kpiBytes: document.getElementById("kpiBytes"),
+        kpiIps: document.getElementById("kpiIps"),
+        kpiDuration: document.getElementById("kpiDuration"),
+        kpiAnomalies: document.getElementById("kpiAnomalies"),
+        timeWindow: document.getElementById("timeWindow"),
+        filterProtocol: document.getElementById("filterProtocol"),
+        filterIp: document.getElementById("filterIp"),
+        filterPort: document.getElementById("filterPort"),
+        filterStart: document.getElementById("filterStart"),
+        filterEnd: document.getElementById("filterEnd"),
+        resetFiltersBtn: document.getElementById("resetFiltersBtn"),
+        anomaliesContainer: document.getElementById("anomaliesContainer"),
+        protocolsBody: document.getElementById("protocolsBody"),
+        conversationsBody: document.getElementById("conversationsBody"),
+        packetsBody: document.getElementById("packetsBody"),
+        packetCountLabel: document.getElementById("packetCountLabel"),
+      };
+
+      function setStatus(message, type = "info") {
+        els.statusBanner.textContent = message;
+        els.statusBanner.className = `status-banner ${type}`;
+      }
+
+      function clearStatus() {
+        els.statusBanner.className = "status-banner";
+        els.statusBanner.textContent = "";
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      }
+
+      function getFilteredPackets() {
+        if (!currentReport || !Array.isArray(currentReport.packets)) return [];
+        const proto = els.filterProtocol.value;
+        const ipQuery = els.filterIp.value.trim();
+        const portVal = els.filterPort.value.trim() ? Number(els.filterPort.value) : null;
+        const startVal = els.filterStart.value.trim() ? Number(els.filterStart.value) : null;
+        const endVal = els.filterEnd.value.trim() ? Number(els.filterEnd.value) : null;
+
+        return currentReport.packets.filter((pkt) => {
+          if (proto !== "ALL" && String(pkt.protocol).toUpperCase() !== proto) return false;
+          if (ipQuery && pkt.src_ip !== ipQuery && pkt.dst_ip !== ipQuery) return false;
+          if (portVal !== null && pkt.src_port !== portVal && pkt.dst_port !== portVal) return false;
+          if (startVal !== null && Number(pkt.timestamp) < startVal) return false;
+          if (endVal !== null && Number(pkt.timestamp) > endVal) return false;
+          return true;
+        });
+      }
+
+      function renderAll() {
+        if (!currentReport) return;
+
+        const filteredPackets = getFilteredPackets();
+        const totalPackets = filteredPackets.length;
+        const totalBytes = filteredPackets.reduce((acc, p) => acc + Number(p.bytes || 0), 0);
+
+        const ipSet = new Set();
+        filteredPackets.forEach((p) => {
+          if (p.src_ip && p.src_ip !== "non-ip") ipSet.add(p.src_ip);
+          if (p.dst_ip && p.dst_ip !== "non-ip") ipSet.add(p.dst_ip);
+        });
+
+        let durationText = "0.000";
+        let windowText = "Capture window: No matching packets in current filter.";
+        if (filteredPackets.length > 0) {
+          const minTs = Math.min(...filteredPackets.map((p) => Number(p.timestamp)));
+          const maxTs = Math.max(...filteredPackets.map((p) => Number(p.timestamp)));
+          durationText = Math.max(0, maxTs - minTs).toFixed(3);
+          windowText = `Filtered window: ${new Date(minTs * 1000).toISOString()} to ${new Date(maxTs * 1000).toISOString()}`;
+        }
+
+        const anomalies = Array.isArray(currentReport.anomalies) ? currentReport.anomalies : [];
+
+        els.kpiPackets.textContent = totalPackets.toLocaleString();
+        els.kpiBytes.textContent = totalBytes.toLocaleString();
+        els.kpiIps.textContent = ipSet.size.toLocaleString();
+        els.kpiDuration.textContent = durationText;
+        els.kpiAnomalies.textContent = anomalies.length.toLocaleString();
+        els.timeWindow.textContent = windowText;
+
+        // Anomalies
+        if (anomalies.length === 0) {
+          els.anomaliesContainer.innerHTML = '<div class="empty-state">No deterministic anomaly rules triggered for this capture.</div>';
+        } else {
+          els.anomaliesContainer.innerHTML = anomalies
+            .map((a) => {
+              const sevClass = String(a.severity || "").toLowerCase() === "low" ? "low" : "";
+              return `
+                <div class="anomaly-item ${sevClass}">
+                  <div class="anomaly-title">${escapeHtml(a.title)}</div>
+                  <div class="anomaly-meta">${escapeHtml(a.category)} · Severity: ${escapeHtml(a.severity)} · ${escapeHtml(a.disclaimer || "Observation for investigation only")}</div>
+                  <div>${escapeHtml(a.explanation)}</div>
+                </div>
+              `;
+            })
+            .join("");
+        }
+
+        // Protocols (recomputed from filteredPackets when filtered, else report.protocols)
+        const protoCounts = new Map();
+        filteredPackets.forEach((p) => {
+          const key = p.protocol || "OTHER";
+          const entry = protoCounts.get(key) || { protocol: key, packets: 0, bytes: 0 };
+          entry.packets += 1;
+          entry.bytes += Number(p.bytes || 0);
+          protoCounts.set(key, entry);
+        });
+
+        const protoRows = Array.from(protoCounts.values()).sort((a, b) => b.packets - a.packets);
+        if (protoRows.length === 0) {
+          els.protocolsBody.innerHTML = '<tr><td colspan="5" class="empty-state">No protocol rows match current filter.</td></tr>';
+        } else {
+          els.protocolsBody.innerHTML = protoRows
+            .map((row) => {
+              const pPct = totalPackets > 0 ? ((row.packets / totalPackets) * 100).toFixed(2) : "0.00";
+              const bPct = totalBytes > 0 ? ((row.bytes / totalBytes) * 100).toFixed(2) : "0.00";
+              return `
+                <tr>
+                  <td>${escapeHtml(row.protocol)}</td>
+                  <td>${row.packets.toLocaleString()}</td>
+                  <td>${pPct}%</td>
+                  <td>${row.bytes.toLocaleString()}</td>
+                  <td>${bPct}%</td>
+                </tr>
+              `;
+            })
+            .join("");
+        }
+
+        // IP Conversations
+        const convMap = new Map();
+        filteredPackets.forEach((p) => {
+          const key = `${p.src_ip}->${p.dst_ip}`;
+          const entry = convMap.get(key) || {
+            src_ip: p.src_ip,
+            dst_ip: p.dst_ip,
+            packets: 0,
+            bytes: 0,
+            protocols: new Set(),
+            dst_ports: new Set(),
+          };
+          entry.packets += 1;
+          entry.bytes += Number(p.bytes || 0);
+          if (p.protocol) entry.protocols.add(p.protocol);
+          if (p.dst_port !== null && p.dst_port !== undefined) entry.dst_ports.add(p.dst_port);
+          convMap.set(key, entry);
+        });
+
+        const convRows = Array.from(convMap.values()).sort((a, b) => b.bytes - a.bytes);
+        if (convRows.length === 0) {
+          els.conversationsBody.innerHTML = '<tr><td colspan="6" class="empty-state">No IP conversations match current filter.</td></tr>';
+        } else {
+          els.conversationsBody.innerHTML = convRows
+            .map(
+              (c) => `
+              <tr>
+                <td>${escapeHtml(c.src_ip)}</td>
+                <td>${escapeHtml(c.dst_ip)}</td>
+                <td>${c.packets.toLocaleString()}</td>
+                <td>${c.bytes.toLocaleString()}</td>
+                <td>${escapeHtml(Array.from(c.protocols).join(", "))}</td>
+                <td>${escapeHtml(Array.from(c.dst_ports).slice(0, 12).join(", "))}</td>
+              </tr>
+            `
+            )
+            .join("");
+        }
+
+        // Packets table (cap visual DOM rows at 500 for responsiveness; export includes all filteredPackets)
+        const displayPackets = filteredPackets.slice(0, 500);
+        els.packetCountLabel.textContent =
+          filteredPackets.length > 500
+            ? `Showing first 500 of ${filteredPackets.length.toLocaleString()} filtered packets`
+            : `Showing ${filteredPackets.length.toLocaleString()} filtered packets`;
+
+        if (displayPackets.length === 0) {
+          els.packetsBody.innerHTML = '<tr><td colspan="9" class="empty-state">No packets match current filter criteria.</td></tr>';
+        } else {
+          els.packetsBody.innerHTML = displayPackets
+            .map(
+              (p) => `
+              <tr>
+                <td>${escapeHtml(p.packet_index)}</td>
+                <td>${escapeHtml(p.timestamp_utc)}</td>
+                <td>${escapeHtml(p.protocol)}</td>
+                <td>${escapeHtml(p.src_ip)}</td>
+                <td>${escapeHtml(p.src_port ?? "-")}</td>
+                <td>${escapeHtml(p.dst_ip)}</td>
+                <td>${escapeHtml(p.dst_port ?? "-")}</td>
+                <td>${escapeHtml(p.tcp_flags || "-")}</td>
+                <td>${escapeHtml(p.bytes)}</td>
+              </tr>
+            `
+            )
+            .join("");
+        }
+
+        els.exportCsvBtn.disabled = filteredPackets.length === 0;
+        els.exportJsonBtn.disabled = false;
+      }
+
+      async function handleAnalyzeUpload() {
+        const file = els.pcapFileInput.files?.[0];
+        if (!file) {
+          setStatus("Please choose a .pcap or .pcapng file first.", "error");
+          return;
+        }
+
+        els.analyzeBtn.disabled = true;
+        setStatus(`Analyzing "${file.name}" on backend...`, "info");
+
+        try {
+          const formData = new FormData();
+          formData.append("file", file);
+
+          const res = await fetch(`${API_BASE}/api/analyze`, {
+            method: "POST",
+            body: formData,
+          });
+
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.detail || `Server returned HTTP ${res.status}`);
+          }
+
+          currentReport = data;
+          renderAll();
+          setStatus(`Loaded analysis for "${file.name}" (${data.summary?.total_packets ?? 0} packets).`, "info");
+        } catch (err) {
+          setStatus(`Analysis error: ${err.message || "Could not reach backend API."}`, "error");
+        } finally {
+          els.analyzeBtn.disabled = false;
+        }
+      }
+
+      function handleLoadJson() {
+        const file = els.jsonFileInput.files?.[0];
+        if (!file) {
+          setStatus("Choose a previously exported JSON report file to load.", "error");
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || !Array.isArray(parsed.packets)) {
+              throw new Error("JSON file does not contain a valid traffic analysis report.");
+            }
+            currentReport = parsed;
+            renderAll();
+            setStatus(`Loaded report from "${file.name}".`, "info");
+          } catch (err) {
+            setStatus(`Invalid JSON report: ${err.message}`, "error");
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function downloadBlob(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function exportFilteredCsv() {
+        const rows = getFilteredPackets();
+        if (rows.length === 0) return;
+
+        const headers = [
+          "packet_index",
+          "timestamp",
+          "timestamp_utc",
+          "src_ip",
+          "dst_ip",
+          "src_port",
+          "dst_port",
+          "protocol",
+          "tcp_flags",
+          "bytes",
+        ];
+
+        const csvLines = [
+          headers.join(","),
+          ...rows.map((r) =>
+            headers
+              .map((h) => {
+                const raw = r[h] ?? "";
+                const str = String(raw).replaceAll('"', '""');
+                return `"${str}"`;
+              })
+              .join(",")
+          ),
+        ];
+
+        downloadBlob(csvLines.join("\n"), "filtered_traffic_report.csv", "text/csv;charset=utf-8;");
+      }
+
+      function exportReportJson() {
+        if (!currentReport) return;
+        const payload = {
+          ...currentReport,
+          filtered_packets: getFilteredPackets(),
+        };
+        downloadBlob(JSON.stringify(payload, null, 2), "traffic_analysis_report.json", "application/json");
+      }
+
+      els.analyzeBtn.addEventListener("click", handleAnalyzeUpload);
+      els.loadJsonBtn.addEventListener("click", handleLoadJson);
+      els.exportCsvBtn.addEventListener("click", exportFilteredCsv);
+      els.exportJsonBtn.addEventListener("click", exportReportJson);
+
+      [els.filterProtocol, els.filterIp, els.filterPort, els.filterStart, els.filterEnd].forEach((input) => {
+        input.addEventListener("input", renderAll);
+        input.addEventListener("change", renderAll);
+      });
+
+      els.resetFiltersBtn.addEventListener("click", () => {
+        els.filterProtocol.value = "ALL";
+        els.filterIp.value = "";
+        els.filterPort.value = "";
+        els.filterStart.value = "";
+        els.filterEnd.value = "";
+        renderAll();
+      });
+
+      clearStatus();
+    </script>
+  </body>
+</html>
